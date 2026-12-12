@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.data;
 
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 
 public class Calc {
     // Biobuzz Field Goal/Hive Poses
@@ -11,11 +12,26 @@ public class Calc {
 
     // Turret angle calculation
     public static double turretMath(Pose goal, Pose robot) {
-        double heading = robot.heading();
-        double y_offset = goal.y() - robot.y();
-        double x_offset = goal.x() - robot.x();
+        double fieldAngle = Math.atan2(goal.y() - robot.y(), goal.x() - robot.x());
+        return fieldAngle - robot.heading();
+    }
 
-        return Math.atan2(y_offset, x_offset);
+    // Launcher Math
+    public static double launcherVelocity(Pose p, Pose g){
+        return 0.0; // TODO : use a regression model for this when we get launcher for now its just this
+    }
+
+    public static double launchOnTheMove(Pose r, Velocity v, Pose g){
+        double flightTime = ballFlightTime(r, g);
+        double imaginaryX = r.x() + v.vx * flightTime;
+        double imaginaryY = r.y() + v.vy * flightTime;
+
+        return launcherVelocity(new Pose(imaginaryX, imaginaryY), g);
+    }
+
+    public static double ballFlightTime(Pose p, Pose g){
+        // TODO: use regression
+        return 0.0;
     }
 
     public static double turretNormalizeAngle(double angDeg) {
@@ -34,5 +50,11 @@ public class Calc {
         } else {
             return audienceSide ? BLUE_AUDIENCE_HIVE : BLUE_FAR_HIVE;
         }
+    }
+
+
+    // GENERAL FUNCTIONS
+    public static double clamp(double value, double lower, double higher){
+        return Math.max(higher, Math.min(lower, value));
     }
 }

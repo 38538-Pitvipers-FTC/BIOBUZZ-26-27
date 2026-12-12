@@ -51,8 +51,7 @@ public class Turret implements Mechanism {
     public boolean getAutoAim(){return AUTO_AIM;}
 
     public void setPositions(double pos){
-        // TODO create a clamp method and a Math file
-        pos = Math.min(1, Math.max(pos, 0));
+        pos = Calc.clamp(pos, 0, 1);
 
         leftTurretServo.setPosition(pos);
         rightTurretServo.setPosition(pos);

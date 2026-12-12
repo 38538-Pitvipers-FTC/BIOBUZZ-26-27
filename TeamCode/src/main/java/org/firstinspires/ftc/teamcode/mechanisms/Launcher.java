@@ -10,6 +10,8 @@ import org.firstinspires.ftc.teamcode.data.BangBang;
 import org.firstinspires.ftc.teamcode.data.Calc;
 import org.firstinspires.ftc.teamcode.data.Config;
 
+import dev.nextftc.control.feedback.PIDCoefficients;
+import dev.nextftc.control.feedback.PIDController;
 import dev.nextftc.hardware.actuators.NextMotor;
 import dev.nextftc.hardware.actuators.NextServo;
 import dev.nextftc.robot.Mechanism;
@@ -17,7 +19,7 @@ import dev.nextftc.telemetry.Telemetry;
 public class Launcher implements Mechanism {
 
     public enum LauncherState {
-        IDLE, SPINUP, READY
+        IDLE, SPINUP, READY, CALIB
     }
 
     private final NextMotor rightLauncher = new NextMotor(
@@ -33,7 +35,7 @@ public class Launcher implements Mechanism {
     private final double READY_TOLERANCE = 25.0;
     private final double EXIT_TOLERANCE = 75.0;
 
-    private final double IDLE_SPEED = 4200;
+    private final double IDLE_SPEED = 1000.0; // Decreased initial speed
     private final double CLOSE_SPEED = 5000.0;
     private final double FAR_SPEED = 7000.0;
 
@@ -48,8 +50,13 @@ public class Launcher implements Mechanism {
     private double kV = 0.00017;
     private double kS = 0.113;
     private double kP = 0.0057;
+    private PIDController pid = new PIDController(new PIDCoefficients(kP, 0.0, 0.0));
 
     private double targetVelocity = 0.0;
+    private double calibTargetRPM = 1000.0;
+    private double calibRampRate = 400.0; // RPM per second steady ramp rate
+    private long lastTimeNanos = System.nanoTime();
+
     private double offset = 0.0;
     private double error = 0.0;
 
@@ -136,6 +143,27 @@ public class Launcher implements Mechanism {
         this.launcherState = LauncherState.READY;
     }
 
+    public void setCalib() {
+        this.launcherState = LauncherState.CALIB;
+    }
+
+    public void setCalibTargetRPM(double target) {
+        this.calibTargetRPM = target;
+        setCalib();
+    }
+
+    public double getCalibTargetRPM() {
+        return calibTargetRPM;
+    }
+
+    public void setCalibRampRate(double rateRPMPerSec) {
+        this.calibRampRate = rateRPMPerSec;
+    }
+
+    public double getCalibRampRate() {
+        return calibRampRate;
+    }
+
 
     // getters
 
@@ -194,6 +222,10 @@ public class Launcher implements Mechanism {
 
     public boolean isReady() {
         return launcherState == LauncherState.READY;
+    }
+
+    public boolean isCalib() {
+        return launcherState == LauncherState.CALIB;
     }
 
     public double getServoPos(){
@@ -300,6 +332,20 @@ public class Launcher implements Mechanism {
 
     @Override
     public void periodic(){
+        long now = System.nanoTime();
+        double dt = (now - lastTimeNanos) / 1e9;
+        if (dt > 0.5) dt = 0.02; // guard against large initial dt
+        lastTimeNanos = now;
+
+        if (isCalib()) {
+            double diff = calibTargetRPM - targetVelocity;
+            if (Math.abs(diff) > 0.1) {
+                double step = Math.copySign(Math.min(Math.abs(diff), calibRampRate * dt), diff);
+                setTargetVelocity(targetVelocity + step);
+                setCalib(); // retain CALIB state while ramping
+            }
+        }
+
         updateState();
 
         if(isIdle() && !powerMode){
