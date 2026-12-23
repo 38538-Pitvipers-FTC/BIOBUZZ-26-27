@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
 
 import org.firstinspires.ftc.teamcode.data.Calc;
 import org.firstinspires.ftc.teamcode.mechanisms.Chassis;
@@ -18,17 +17,17 @@ import dev.nextftc.robot.Mechanism;
 import dev.nextftc.robot.NextRobot;
 
 public class ViperRobot implements NextRobot {
-    private Follower follower;
+    public Follower follower;
     public Chassis chassis = new Chassis();
     public Intake intake = new Intake();
     public TransferSensors transferSensors = new TransferSensors();
     public Launcher launcher = new Launcher();
-
     public Turret turret = new Turret();
 
     @Override
     public Set<Mechanism> getMechanisms(){
-        return Set.of(chassis, turret);
+
+        return Set.of(chassis, turret, launcher, transferSensors);
     }
 
 

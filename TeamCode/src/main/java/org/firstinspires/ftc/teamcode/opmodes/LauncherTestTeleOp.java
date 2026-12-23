@@ -1,71 +1,55 @@
-// COMPLETELY AI'd btw
-
 package org.firstinspires.ftc.teamcode.opmodes;
 
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import static com.pedropathing.ivy.commands.Commands.instant;
 
-import org.firstinspires.ftc.teamcode.mechanisms.Launcher;
+import org.firstinspires.ftc.teamcode.ViperRobot;
 
-import dev.nextftc.robot.opmode.NextTeleop;
+import dev.nextftc.robot.opmode.NextOpMode;
+import dev.nextftc.robot.opmode.NextUtility;
+import dev.nextftc.robot.triggers.CommandGamepad;
 
-@TeleOp(name = "Launcher Test TeleOp", group = "Test")
-@NextTeleop(name = "Launcher Test TeleOp")
-public class LauncherTestTeleOp extends LinearOpMode {
+@NextUtility(name = "Launcher PID Test")
+public class LauncherTestTeleOp extends NextOpMode {
+
+    private final ViperRobot robot;
+
+    public LauncherTestTeleOp(ViperRobot robot) {
+        super(robot);
+        this.robot = robot;
+        robot.getLauncher().setBangBangEnabled(false);
+    }
 
     @Override
-    public void runOpMode() throws InterruptedException {
-        Launcher launcher = new Launcher();
+    public void start() {
+        CommandGamepad gp1 = new CommandGamepad(gamepad1);
 
-        // Initial speed is set low (1000 RPM)
-        launcher.setCalibTargetRPM(1000.0);
+        // Adjust kS with D-Pad Up / Down
+        gp1.dpadUp().onTrue(instant(() -> robot.getLauncher().increaseKS()));
+        gp1.dpadDown().onTrue(instant(() -> robot.getLauncher().decreaseKS()));
 
-        telemetry.addData("Status", "Initialized Launcher Test TeleOp (Calib Mode)");
-        telemetry.update();
+        // Adjust kP with D-Pad Right / Left
+        gp1.dpadRight().onTrue(instant(() -> robot.getLauncher().increaseKP()));
+        gp1.dpadLeft().onTrue(instant(() -> robot.getLauncher().decreaseKP()));
 
-        waitForStart();
+        // Target Velocity controls
+        gp1.y().onTrue(instant(() -> robot.getLauncher().incrementRPM(100.0)));
+        gp1.a().onTrue(instant(() -> robot.getLauncher().decrementRPM(100.0)));
+        gp1.b().onTrue(instant(() -> robot.getLauncher().setTargetVelocity(0.0)));
 
-        boolean lastDpadUp = false;
-        boolean lastDpadDown = false;
+        // Toggle Bang-Bang mode
+        gp1.x().onTrue(instant(() -> robot.getLauncher().setBangBangEnabled(!robot.getLauncher().getBangBangEnabled())));
+    }
 
-        while (opModeIsActive()) {
-            double triggerInput = gamepad1.right_trigger;
-
-            if (triggerInput > 0.05) {
-                // Trigger sets target RPM for steady ramping (max 5000 RPM)
-                launcher.setCalibTargetRPM(triggerInput * 5000.0);
-            } else if (gamepad1.a) {
-                // Button A: Steadily ramp down to 0 RPM
-                launcher.setCalibTargetRPM(0.0);
-            } else if (gamepad1.x) {
-                // Button X: Steadily ramp to medium 2500 RPM
-                launcher.setCalibTargetRPM(2500.0);
-            } else if (gamepad1.y) {
-                // Button Y: Steadily ramp to high 4200 RPM
-                launcher.setCalibTargetRPM(4200.0);
-            }
-
-            // D-Pad Up / Down to steadily adjust target RPM by +-250 RPM
-            if (gamepad1.dpad_up && !lastDpadUp) {
-                launcher.setCalibTargetRPM(Math.min(7000.0, launcher.getCalibTargetRPM() + 250.0));
-            }
-            if (gamepad1.dpad_down && !lastDpadDown) {
-                launcher.setCalibTargetRPM(Math.max(0.0, launcher.getCalibTargetRPM() - 250.0));
-            }
-            lastDpadUp = gamepad1.dpad_up;
-            lastDpadDown = gamepad1.dpad_down;
-
-            // Periodic update for launcher PID/BangBang control and steady ramping
-            launcher.periodic();
-
-            // Telemetry output
-            telemetry.addData("Launcher State", launcher.getLauncherState());
-            telemetry.addData("Calib Target RPM", launcher.getCalibTargetRPM());
-            telemetry.addData("Current Target RPM", launcher.getTargetVelocity());
-            telemetry.addData("Current Actual RPM", launcher.getCurrentRPM());
-            telemetry.addData("Error", launcher.getError());
-            telemetry.addData("BangBang Active", launcher.isBangActive());
-            telemetry.update();
-        }
+    @Override
+    public void periodic() {
+        telemetry.addData("Target RPM", robot.getLauncher().getTargetVelocity());
+        telemetry.addData("Current RPM", robot.getLauncher().getCurrentRPM());
+        telemetry.addData("Error RPM", robot.getLauncher().getTargetVelocity() - robot.getLauncher().getCurrentRPM());
+        telemetry.addData("kP", robot.getLauncher().getKP());
+        telemetry.addData("kS", robot.getLauncher().getKS());
+        telemetry.addData("kV", robot.getLauncher().getKV());
+        telemetry.addData("BangBang Enabled", robot.getLauncher().getBangBangEnabled());
+        telemetry.addData("BangBang Active", robot.getLauncher().isBangActive());
+        telemetry.addData("Launcher State", robot.getLauncher().getLauncherState());
     }
 }

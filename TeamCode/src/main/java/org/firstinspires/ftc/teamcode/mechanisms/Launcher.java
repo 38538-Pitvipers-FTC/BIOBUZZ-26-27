@@ -5,6 +5,7 @@ import static dev.nextftc.units.Units.RotationsPerMinute;
 
 import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Velocity;
 
 import org.firstinspires.ftc.teamcode.data.BangBang;
 import org.firstinspires.ftc.teamcode.data.Calc;
@@ -46,6 +47,10 @@ public class Launcher implements Mechanism {
     private final double BANG_HYSTERESIS = 10.0;
     private boolean bangBangEnabled = true;
     private final BangBang bangBang = new BangBang(BANG_POWER, BANG_HYSTERESIS);
+
+    public static final double KP_STEP = 0.0001;
+    public static final double KS_STEP = 0.001;
+    public static final double KV_STEP = 0.00001;
 
     private double kV = 0.00017;
     private double kS = 0.113;
@@ -92,6 +97,7 @@ public class Launcher implements Mechanism {
     public void setKP(double kP) {
         this.kP = kP;
         rightLauncher.getVelocityConstants().setKP(kP);
+        pid = new PIDController(new PIDCoefficients(kP, 0.0, 0.0));
     }
 
     public void setTargetVelocity(double RPM) {
@@ -208,6 +214,10 @@ public class Launcher implements Mechanism {
         return bangBangEnabled;
     }
 
+    public boolean getBangBangEnabled() {
+        return bangBangEnabled;
+    }
+
     public LauncherState getLauncherState() {
         return launcherState;
     }
@@ -257,19 +267,19 @@ public class Launcher implements Mechanism {
 
     // some PID functions
     public void increaseKS() {
-        setKS(kS + 0.01);
+        setKS(kS + KS_STEP);
     }
 
     public void decreaseKS() {
-        setKS(kS - 0.01);
+        setKS(Math.max(0.0, kS - KS_STEP));
     }
 
     public void increaseKP(){
-        setKP(kP + 0.01);
+        setKP(kP + KP_STEP);
     }
 
     public void decreaseKP(){
-        setKP(kP - 0.01);
+        setKP(Math.max(0.0, kP - KP_STEP));
     }
 
     private void increaseOffset() {
@@ -316,16 +326,34 @@ public class Launcher implements Mechanism {
         }
     }
 
+    public void autoSetVelocity(Pose current, Pose goal) {
+        setTargetVelocity(Calc.launcherVelocity(current, goal));
+    }
+
+    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity, Pose goalPose) {
+        double requiredVelocity = Calc.launchOnTheMove(robotPose, robotVelocity, goalPose);
+        setTargetVelocity(requiredVelocity);
+    }
+
+    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity) {
+        Pose goalPose = Calc.calcCurrentGoal(robotPose);
+        launchOnTheMove(robotPose, robotVelocity, goalPose);
+    }
+
     private void applyControl() {
         double goal = targetVelocity + offset;
         double rpm = getCurrentRPM();
 
-        if(bangBangEnabled && goal - rpm > BANG_THRESHOLD) {
+        if (bangBangEnabled && (goal - rpm) > BANG_THRESHOLD) {
+            // Large error: use Bang-Bang control for fast spinup
             rightLauncher.setThrottle(bangBang.calculate(goal, rpm));
             bangActive = true;
-        } else if (bangActive) {
-            rightLauncher.setVelocitySetpoint(RotationsPerMinute.of(goal));
+        } else {
+            // Within threshold: switch to PID + Feedforward control
             bangActive = false;
+            double pidOutput = pid.calculate(goal - rpm);
+            double ff = (kV * goal) + (goal > 0 ? kS : 0);
+            rightLauncher.setThrottle(ff + pidOutput);
         }
     }
 

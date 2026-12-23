@@ -18,7 +18,15 @@ public class Calc {
 
     // Launcher Math
     public static double launcherVelocity(Pose p, Pose g){
-        return 0.0; // TODO : use a regression model for this when we get launcher for now its just this
+        return launcherVelocity(Math.hypot(
+                Math.abs(p.x() - g.x()),
+                Math.abs(p.y() - g.y())
+        ));
+    }
+
+    private static double launcherVelocity(double distance) {
+        return 0.0;
+        // TODO : use a regression model for this when we get launcher for now its just this
     }
 
     public static double launchOnTheMove(Pose r, Velocity v, Pose g){
@@ -31,6 +39,13 @@ public class Calc {
 
     public static double ballFlightTime(Pose p, Pose g){
         // TODO: use regression
+        return ballFlightTime(Math.hypot(
+                Math.abs(p.x() - g.x()),
+                Math.abs(p.y() - g.y())
+        ));
+    }
+
+    private static double ballFlightTime(double distance) {
         return 0.0;
     }
 

@@ -18,11 +18,11 @@ public class FirstNextOp extends NextOpMode {
 
     @Override
     public void start() {
-        robot.chassis.initPinpoint(new RevHubOrientationOnRobot(
+        robot.getChassis().initPinpoint(new RevHubOrientationOnRobot(
                 RevHubOrientationOnRobot.LogoFacingDirection.UP,
                 RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
         ));
 
-        robot.chassis.startDrive(gamepad1); // starts a robot centric drive
+        robot.getChassis().startDrive(gamepad1); // starts a robot centric drive
     }
 }
