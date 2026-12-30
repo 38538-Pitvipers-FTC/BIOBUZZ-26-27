@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes;
+package org.firstinspires.ftc.teamcode.opmodes.utilops;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 
@@ -10,7 +10,7 @@ import dev.nextftc.robot.opmode.NextOpMode;
 import dev.nextftc.robot.opmode.NextUtility;
 import dev.nextftc.robot.triggers.CommandGamepad;
 
-@NextUtility(name = "Turret Servos Test")
+@NextUtility(name = "Servo Test")
 public class ServoTestOp extends NextOpMode {
 
     private final NextServo leftTurretServo = new NextServo(

@@ -11,12 +11,11 @@ import org.firstinspires.ftc.teamcode.data.BangBang;
 import org.firstinspires.ftc.teamcode.data.Calc;
 import org.firstinspires.ftc.teamcode.data.Config;
 
-import dev.nextftc.control.feedback.PIDCoefficients;
-import dev.nextftc.control.feedback.PIDController;
 import dev.nextftc.hardware.actuators.NextMotor;
 import dev.nextftc.hardware.actuators.NextServo;
 import dev.nextftc.robot.Mechanism;
 import dev.nextftc.telemetry.Telemetry;
+
 public class Launcher implements Mechanism {
 
     public enum LauncherState {
@@ -29,22 +28,19 @@ public class Launcher implements Mechanism {
     private final NextMotor leftLauncher = new NextMotor(
             Config.leftLauncherMotorModule, Config.leftLauncherMotorPort, Degrees.of(360.0 / 28.0)
     );
-    private final NextServo launcherGate = new NextServo(
-            Config.launcherGateServoModule, Config.launcherGateServoPort, 0.0
-    );
 
     private final double READY_TOLERANCE = 25.0;
     private final double EXIT_TOLERANCE = 75.0;
 
-    private final double IDLE_SPEED = 1000.0; // Decreased initial speed
+    private double IDLE_SPEED = 1500.0; // Standby pre-spin speed (RPM)
     private final double CLOSE_SPEED = 5000.0;
     private final double FAR_SPEED = 7000.0;
 
-    private final double OPEN_POS = 0.31;
-    private final double CLOSE_POS = 0.05;
+
     private final double BANG_THRESHOLD = 1000;
     private final double BANG_POWER = 1.0;
     private final double BANG_HYSTERESIS = 10.0;
+
     private boolean bangBangEnabled = true;
     private final BangBang bangBang = new BangBang(BANG_POWER, BANG_HYSTERESIS);
 
@@ -52,10 +48,9 @@ public class Launcher implements Mechanism {
     public static final double KS_STEP = 0.001;
     public static final double KV_STEP = 0.00001;
 
-    private double kV = 0.00017;
-    private double kS = 0.113;
-    private double kP = 0.0057;
-    private PIDController pid = new PIDController(new PIDCoefficients(kP, 0.0, 0.0));
+    private double kV = 0.00016;
+    private double kS = 0.0565;
+    private double kP = 0.0001;
 
     private double targetVelocity = 0.0;
     private double calibTargetRPM = 1000.0;
@@ -67,6 +62,7 @@ public class Launcher implements Mechanism {
 
     private boolean powerMode = false;
     private boolean bangActive = false;
+
     public LauncherState launcherState = LauncherState.IDLE;
 
     public Launcher() {
@@ -75,70 +71,67 @@ public class Launcher implements Mechanism {
         leftLauncher.setZeroPowerBehavior(NextMotor.ZeroPowerBehavior.FLOAT);
         rightLauncher.setZeroPowerBehavior(NextMotor.ZeroPowerBehavior.FLOAT);
 
-        leftLauncher.follow(rightLauncher, NextMotor.Direction.REVERSE);
+        leftLauncher.follow(rightLauncher, NextMotor.Direction.FORWARD);
+        rightLauncher.setDirection(NextMotor.Direction.REVERSE);
 
         rightLauncher.getVelocityConstants().setKV(kV);
         rightLauncher.getVelocityConstants().setKS(kS);
         rightLauncher.getVelocityConstants().setKP(kP);
     }
 
-    // setters
-
-    public void setKV(double kV) {
-        this.kV = kV;
-        rightLauncher.getVelocityConstants().setKV(kV);
+    public double getPower() {
+        return rightLauncher.getThrottle();
     }
 
-    public void setKS(double kS) {
-        this.kS = kS;
-        rightLauncher.getVelocityConstants().setKS(kS);
+    public double getTargetVelocity() {
+        return targetVelocity;
     }
 
-    public void setKP(double kP) {
-        this.kP = kP;
-        rightLauncher.getVelocityConstants().setKP(kP);
-        pid = new PIDController(new PIDCoefficients(kP, 0.0, 0.0));
+    public double getCurrentRPM() {
+        return rightLauncher.getEncoderVelocity().into(RotationsPerMinute);
     }
 
-    public void setTargetVelocity(double RPM) {
-        setPowerMode(false);
-        if (RPM == targetVelocity)
-            return;
-        targetVelocity = RPM;
-        rightLauncher.setVelocitySetpoint(RotationsPerMinute.of(RPM + offset));
-        if (RPM == IDLE_SPEED) {
-            setIdle();
-            return;
-        }
-        setSpinUp();
+    public boolean isPowerMode() {
+        return powerMode;
     }
 
-    public void setOffset(double offset) {
-        this.offset = offset;
+    public boolean isIdle() {
+        return launcherState == LauncherState.IDLE;
     }
 
-    public void setError(double error) {
-        this.error = error;
+    public boolean isSpinUp() {
+        return launcherState == LauncherState.SPINUP;
+    }
+
+    public boolean isReady() {
+        return launcherState == LauncherState.READY;
+    }
+
+    public boolean isCalib() {
+        return launcherState == LauncherState.CALIB;
+    }
+
+    public boolean isAtVelocity() {
+        return error <= READY_TOLERANCE;
     }
 
     public void setPowerMode(boolean powerMode) {
         this.powerMode = powerMode;
     }
 
-    public void setBangActive(boolean bangActive) {
-        this.bangActive = bangActive;
+    public void setFullPower() {
+        setPowerMode(true);
+        rightLauncher.setThrottle(1.0);
     }
 
-    public void setBangBangEnabled(boolean bangBangEnabled) {
-        this.bangBangEnabled = bangBangEnabled;
-    }
-
-    public void setLauncherState(LauncherState launcherState) {
-        this.launcherState = launcherState;
+    public void stopPower() {
+        setPowerMode(true);
+        rightLauncher.setThrottle(0.0);
     }
 
     public void setIdle() {
         this.launcherState = LauncherState.IDLE;
+        this.targetVelocity = IDLE_SPEED;
     }
 
     public void setSpinUp() {
@@ -170,8 +163,40 @@ public class Launcher implements Mechanism {
         return calibRampRate;
     }
 
+    public void setBangBangEnabled(boolean enabled) {
+        this.bangBangEnabled = enabled;
+    }
 
-    // getters
+    public boolean isBangBangEnabled() {
+        return bangBangEnabled;
+    }
+
+    public boolean getBangBangEnabled() {
+        return bangBangEnabled;
+    }
+
+    public boolean isBangActive() {
+        return bangActive;
+    }
+
+    public LauncherState getLauncherState() {
+        return launcherState;
+    }
+
+    public void setKV(double kV) {
+        this.kV = kV;
+        rightLauncher.getVelocityConstants().setKV(kV);
+    }
+
+    public void setKS(double kS) {
+        this.kS = kS;
+        rightLauncher.getVelocityConstants().setKS(kS);
+    }
+
+    public void setKP(double kP) {
+        this.kP = kP;
+        rightLauncher.getVelocityConstants().setKP(kP);
+    }
 
     public double getKV() {
         return kV;
@@ -185,10 +210,6 @@ public class Launcher implements Mechanism {
         return kP;
     }
 
-    public double getTargetVelocity() {
-        return targetVelocity;
-    }
-
     public double getOffset() {
         return offset;
     }
@@ -197,75 +218,44 @@ public class Launcher implements Mechanism {
         return error;
     }
 
-    public double getCurrentRPM(){
-        return rightLauncher.getEncoderVelocity().into(RotationsPerMinute);
+    public void setError(double error) {
+        this.error = error;
     }
 
-    // getters for bools
-    public boolean isPowerMode() {
-        return powerMode;
+    public void setTargetVelocity(double RPM) {
+        setPowerMode(false);
+        targetVelocity = RPM;
+        rightLauncher.setVelocitySetpoint(RotationsPerMinute.of(RPM + offset));
+
+        if (RPM == IDLE_SPEED || RPM <= 0.0) {
+            this.launcherState = LauncherState.IDLE;
+            return;
+        }
+
+        if (!isCalib()) {
+            setSpinUp();
+        }
     }
 
-    public boolean isBangActive() {
-        return bangActive;
+    public void setOffset(double offset) {
+        this.offset = offset;
     }
 
-    public boolean isBangBangEnabled() {
-        return bangBangEnabled;
+    public void autoSetVelocity(Pose current, Pose goal) {
+        setTargetVelocity(Calc.launcherVelocity(current, goal));
     }
 
-    public boolean getBangBangEnabled() {
-        return bangBangEnabled;
+    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity, Pose goalPose) {
+        double requiredVelocity = Calc.launchOnTheMove(robotPose, robotVelocity, goalPose);
+        setTargetVelocity(requiredVelocity);
     }
 
-    public LauncherState getLauncherState() {
-        return launcherState;
+    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity) {
+        Pose goalPose = Calc.calcCurrentGoal(robotPose);
+        launchOnTheMove(robotPose, robotVelocity, goalPose);
     }
 
-    public boolean isIdle() {
-        return launcherState == LauncherState.IDLE;
-    }
 
-    public boolean isSpinUp() {
-        return launcherState == LauncherState.SPINUP;
-    }
-
-    public boolean isReady() {
-        return launcherState == LauncherState.READY;
-    }
-
-    public boolean isCalib() {
-        return launcherState == LauncherState.CALIB;
-    }
-
-    public double getServoPos(){
-        return launcherGate.getPosition();
-    }
-
-    // commands
-    public Command setGatePosition(double pos){
-        return instant(() -> launcherGate.setPosition(pos));
-    }
-
-    public Command openGate(){
-        return instant(() -> launcherGate.setPosition(OPEN_POS));
-    }
-
-    public Command closeGate(){
-        return instant(() -> launcherGate.setPosition(CLOSE_POS));
-    }
-
-    public Command increment(double val){
-        return instant(() -> launcherGate.setPosition(
-                Math.min(1.0, Math.max(getServoPos() + val, 0))
-        ));
-    }
-
-    public Command setGateZero(){
-        return instant(() -> launcherGate.setPosition(0));
-    }
-
-    // some PID functions
     public void increaseKS() {
         setKS(kS + KS_STEP);
     }
@@ -274,11 +264,11 @@ public class Launcher implements Mechanism {
         setKS(Math.max(0.0, kS - KS_STEP));
     }
 
-    public void increaseKP(){
+    public void increaseKP() {
         setKP(kP + KP_STEP);
     }
 
-    public void decreaseKP(){
+    public void decreaseKP() {
         setKP(Math.max(0.0, kP - KP_STEP));
     }
 
@@ -298,46 +288,32 @@ public class Launcher implements Mechanism {
         }
     }
 
-    public void incrementRPM(double val){
+    public void incrementRPM() {
+        setTargetVelocity(targetVelocity + 25);
+    }
+
+    public void decrementRPM() {
+        setTargetVelocity(targetVelocity - 25);
+    }
+
+    public void incrementRPM(double val) {
         setTargetVelocity(getTargetVelocity() + val);
     }
 
-    public void decrementRPM(double val){
+    public void decrementRPM(double val) {
         setTargetVelocity(getTargetVelocity() - val);
     }
 
-    // TODO create power mode functions
-
-    private void updateState(){
-        if(isIdle()){
-            return;
-        }
+    public void updateState() {
+        if (isIdle()) return;
 
         error = Math.abs(getCurrentRPM() - (targetVelocity + offset));
 
-        if(isReady()){
-            if(error > EXIT_TOLERANCE){
-                setSpinUp();
-            } else {
-                if (error <= READY_TOLERANCE){
-                    setReady();
-                }
-            }
+        if (isReady()) {
+            if (error > EXIT_TOLERANCE) setSpinUp();
+        } else {
+            if (error <= READY_TOLERANCE) setReady();
         }
-    }
-
-    public void autoSetVelocity(Pose current, Pose goal) {
-        setTargetVelocity(Calc.launcherVelocity(current, goal));
-    }
-
-    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity, Pose goalPose) {
-        double requiredVelocity = Calc.launchOnTheMove(robotPose, robotVelocity, goalPose);
-        setTargetVelocity(requiredVelocity);
-    }
-
-    public void launchOnTheMove(Pose robotPose, Velocity robotVelocity) {
-        Pose goalPose = Calc.calcCurrentGoal(robotPose);
-        launchOnTheMove(robotPose, robotVelocity, goalPose);
     }
 
     private void applyControl() {
@@ -345,42 +321,42 @@ public class Launcher implements Mechanism {
         double rpm = getCurrentRPM();
 
         if (bangBangEnabled && (goal - rpm) > BANG_THRESHOLD) {
-            // Large error: use Bang-Bang control for fast spinup
             rightLauncher.setThrottle(bangBang.calculate(goal, rpm));
             bangActive = true;
-        } else {
-            // Within threshold: switch to PID + Feedforward control
+        } else if (bangActive) {
+            rightLauncher.setVelocitySetpoint(RotationsPerMinute.of(goal));
             bangActive = false;
-            double pidOutput = pid.calculate(goal - rpm);
-            double ff = (kV * goal) + (goal > 0 ? kS : 0);
-            rightLauncher.setThrottle(ff + pidOutput);
         }
     }
 
+    public void PID() {
+        Telemetry.log("kV", kV);
+        Telemetry.log("kS", kS);
+        Telemetry.log("kP", kP);
+    }
 
     @Override
-    public void periodic(){
+    public void periodic() {
         long now = System.nanoTime();
         double dt = (now - lastTimeNanos) / 1e9;
-        if (dt > 0.5) dt = 0.02; // guard against large initial dt
+        if (dt > 0.5) dt = 0.02;
         lastTimeNanos = now;
 
         if (isCalib()) {
             double diff = calibTargetRPM - targetVelocity;
             if (Math.abs(diff) > 0.1) {
                 double step = Math.copySign(Math.min(Math.abs(diff), calibRampRate * dt), diff);
-                setTargetVelocity(targetVelocity + step);
-                setCalib(); // retain CALIB state while ramping
+                targetVelocity = targetVelocity + step;
             }
         }
 
         updateState();
 
-        if(isIdle() && !powerMode){
+        if (isIdle() && !powerMode) {
             setTargetVelocity(IDLE_SPEED);
         }
 
-        if(!powerMode){
+        if (!powerMode) {
             applyControl();
         }
 

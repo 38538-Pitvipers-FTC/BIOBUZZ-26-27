@@ -1,6 +1,9 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.paths.Path;
+import static com.pedropathing.ivy.commands.Commands.instant;
 
 import org.firstinspires.ftc.teamcode.data.Calc;
 import org.firstinspires.ftc.teamcode.mechanisms.Chassis;
@@ -27,7 +30,7 @@ public class ViperRobot implements NextRobot {
     @Override
     public Set<Mechanism> getMechanisms(){
 
-        return Set.of(chassis, turret, launcher, transferSensors);
+        return Set.of(chassis, turret, launcher, transferSensors, intake);
     }
 
 
@@ -58,6 +61,16 @@ public class ViperRobot implements NextRobot {
         }
 
         return follower;
+    }
+
+    public Command moveToPoint(Path path) {
+        return com.pedropathing.ivy.pedro.PedroCommands.follow(getFollower(), path);
+    }
+
+    public Command launch() {
+        return instant(() -> {
+            // launch command action
+        });
     }
     @Override
     public void periodic(){

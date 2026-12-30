@@ -50,6 +50,10 @@ public class Turret implements Mechanism {
     }
     public boolean getAutoAim(){return AUTO_AIM;}
 
+    public void setTurretAngle(double angle) {
+        this.targetAngle = angle;
+    }
+
     public void setPositions(double pos){
         pos = Calc.clamp(pos, 0, 1);
 
@@ -65,7 +69,6 @@ public class Turret implements Mechanism {
     }
 
     public void track(Pose goal, Pose robot){
-        // TODO am too lazy to do the math right now
         targetAngle = Calc.turretNormalizeAngle(
                 Calc.turretMath(goal, robot)
         );
@@ -81,5 +84,4 @@ public class Turret implements Mechanism {
         setPositions(currentServoPos);
     }
 
-    // TODO will complete later am tired
 }

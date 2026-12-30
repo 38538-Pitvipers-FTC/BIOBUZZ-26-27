@@ -1,10 +1,11 @@
-package org.firstinspires.ftc.teamcode.opmodes;
+package org.firstinspires.ftc.teamcode.opmodes.utilops;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 
 import org.firstinspires.ftc.teamcode.ViperRobot;
 
 import dev.nextftc.robot.opmode.NextOpMode;
+import dev.nextftc.robot.opmode.NextTeleop;
 import dev.nextftc.robot.opmode.NextUtility;
 import dev.nextftc.robot.triggers.CommandGamepad;
 
@@ -17,10 +18,13 @@ public class LauncherTestTeleOp extends NextOpMode {
         super(robot);
         this.robot = robot;
         robot.getLauncher().setBangBangEnabled(false);
+        robot.getTurret().setAutoAim(false);
     }
 
     @Override
     public void start() {
+        robot.getLauncher().setTargetVelocity(0.0);
+
         CommandGamepad gp1 = new CommandGamepad(gamepad1);
 
         // Adjust kS with D-Pad Up / Down

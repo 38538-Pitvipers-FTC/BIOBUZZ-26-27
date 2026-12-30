@@ -7,12 +7,17 @@ import org.firstinspires.ftc.teamcode.data.Config;
 import dev.nextftc.hardware.actuators.NextMotor;
 import dev.nextftc.hardware.actuators.NextServo;
 import dev.nextftc.robot.Mechanism;
+import dev.nextftc.robot.triggers.Trigger;
 
 public class Intake implements Mechanism {
     // hardware components
-    private final NextMotor intakeMotor = new NextMotor(
-            Config.intakeMotorModule,
-            Config.intakeMotorPort
+    private final NextMotor intakeMotor1 = new NextMotor(
+            Config.intakeMotor1Module,
+            Config.intakeMotor1Port
+    );
+    private final NextMotor intakeMotor2 = new NextMotor(
+            Config.intakeMotor2Module,
+            Config.intakeMotor2Port
     );
     private final NextServo rampServo = new NextServo(
             Config.intakeRampServoModule,
@@ -31,15 +36,20 @@ public class Intake implements Mechanism {
     private final double RAMP_UP_POS = 0.0;
     private final double RAMP_DOWN_POS = 1.0;
 
+    private final Trigger isStalled = new Trigger(this::isStalling);
     // variables used throughout code
     private IntakeState intakeState = IntakeState.OFF;
     private double currentPower;
     private double rampPosition;
+    private boolean manualMode = false;
 
     public Intake(){
-        intakeMotor.setDirection(NextMotor.Direction.FORWARD);
+        intakeMotor1.setDirection(NextMotor.Direction.FORWARD);
+        intakeMotor2.setDirection(NextMotor.Direction.FORWARD);
     }
 
+
+    // setters
 
     public void setState(IntakeState state){
         intakeState = state;
@@ -65,6 +75,19 @@ public class Intake implements Mechanism {
         rampPosition = RAMP_DOWN_POS;
     }
 
+    public Command setRampUp() {
+        return instant(this::rampUp);
+    }
+
+    public Command setRampDown() {
+        return instant(this::rampDown);
+    }
+
+    public void setManualMode(boolean manualMode) {
+        this.manualMode = manualMode;
+    }
+
+
     // Command versions of the aforementioned functions
     public Command setForward(){
         return instant(this::forward);
@@ -86,26 +109,49 @@ public class Intake implements Mechanism {
         }
     }
 
+    public Command toggleManualMode(){
+        return instant(() -> manualMode = !manualMode);
+    }
+
+    public boolean isStalling(){
+        return intakeMotor1.isOverCurrent() || intakeMotor2.isOverCurrent();
+    }
+
     // getters
     public IntakeState getIntakeState(){
         return this.intakeState;
     }
 
+    public boolean isManualMode() {
+        return manualMode;
+    }
+
+
     @Override
     public void periodic(){
         switch(intakeState) {
             case FORWARD:
-                currentPower = FORWARD_POWER;
+                if(!manualMode && isStalling()){
+                    currentPower = OFF_POWER;
+                }else{
+                    currentPower = FORWARD_POWER;
+                }
+
                 break;
             case REVERSE:
-                currentPower = REVERSE_POWER;
+                if(!manualMode && isStalling()){
+                    currentPower = OFF_POWER;
+                }else {
+                    currentPower = REVERSE_POWER;
+                }
                 break;
             case OFF:
                 currentPower = OFF_POWER;
                 break;
         }
 
-        intakeMotor.setThrottle(currentPower);
+        intakeMotor1.setThrottle(currentPower);
+        intakeMotor2.setThrottle(currentPower);
         rampServo.setPosition(rampPosition);
     }
 }

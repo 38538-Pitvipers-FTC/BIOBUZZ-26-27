@@ -13,23 +13,21 @@ public class Config {
 
     /* CONTROL HUB MOTORS */
     public static NextLynxModule leftLauncherMotorModule = RobotController.controlHub();
-    public static int leftLauncherMotorPort = 1;
+    public static int leftLauncherMotorPort = 0;
     public static NextLynxModule rightLauncherMotorModule = RobotController.controlHub();
-    public static int rightLauncherMotorPort = 2;
+    public static int rightLauncherMotorPort = 3;
 
     /* EXPANSION HUB MOTORS */
-    public static NextLynxModule intakeMotorModule = RobotController.expansionHub();
-    public static int intakeMotorPort = 1;
-    public static NextLynxModule transferMotorModule = RobotController.expansionHub();
-    public static int transferMotorPort = 2;
+    public static NextLynxModule intakeMotor1Module = RobotController.expansionHub();
+    public static int intakeMotor1Port = 1;
+    public static NextLynxModule intakeMotor2Module = RobotController.expansionHub();
+    public static int intakeMotor2Port = 2;
 
     /* CONTROL HUB SERVOS */
     public static NextLynxModule launcherBackPlateServoModule = RobotController.controlHub();
     public static int launcherBackPlateServoPort = 0;
     public static NextLynxModule intakeRampServoModule = RobotController.controlHub();
     public static int intakeRampServoPort = 2;
-    public static NextLynxModule launcherGateServoModule = RobotController.expansionHub();
-    public static int launcherGateServoPort = 5;
 
     /* EXPANSION HUB SERVOS */
     public static NextLynxModule leftTurretServoModule = RobotController.expansionHub();

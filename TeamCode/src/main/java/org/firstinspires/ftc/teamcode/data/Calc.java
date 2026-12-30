@@ -70,6 +70,6 @@ public class Calc {
 
     // GENERAL FUNCTIONS
     public static double clamp(double value, double lower, double higher){
-        return Math.max(higher, Math.min(lower, value));
+        return Math.max(lower, Math.min(higher, value));
     }
 }
